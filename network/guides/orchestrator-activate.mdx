@@ -56,7 +56,7 @@ offline backup.
 ## 3. Fund the wallet with ETH on Arbitrum
 
 Activation and the other transactions you sign cost gas. Keep about **0.01 ETH** on the orchestrator
-wallet. Ticket redemption and reward calls are paid by separate wallets (steps 6 and 7). Get arbETH
+wallet. Separate wallets cover gas for ticket redemption and reward calls (steps 6 and 7). Get arbETH
 by withdrawing from an exchange that supports Arbitrum, or bridging from L1 at
 [bridge.arbitrum.io](https://bridge.arbitrum.io). Verify the balance on [Arbiscan](https://arbiscan.io).
 
@@ -121,49 +121,57 @@ Safe, make the same call in the [Transaction Builder](https://app.safe.global) o
 See [Economics](/network/explanation/economics) for how these two settings affect both your earnings and your
 appeal to delegators.
 
-## 6. Run the node on a throwaway wallet
+## 6. Set up a dedicated redemption wallet
 
 The machine doing the work is your exposed surface. **Never run it with the orchestrator key.**
-[Install the Livepeer Node](https://github.com/livepeer/node#install) and give it a fresh wallet of
-its own:
+Choose the [latest Livepeer Node release](https://github.com/livepeer/node/releases/latest)
+and set `version` to its tag in the [install commands](https://github.com/livepeer/node#install).
+Create a dedicated wallet for redemption.
 
 ```bash
 umask 077
 openssl rand -hex 32 | tr -d '\n' > /path/to/password
-livepeer chain account create --keystore-password-file /path/to/password
+livepeer chain account create \
+  --keystore-file /path/to/redemption-wallet.json \
+  --keystore-password-file /path/to/password
 ```
 
 Send the printed address a little ETH for gas. It pays for ticket redemptions, and the fees land on
-your orchestrator address. Add the on-chain settings to your orchestrator config:
+your orchestrator address. Copy `configs/orchestrator/config.example.toml` from the release's
+source archive to `/etc/livepeer/orchestrator.toml` and set the on-chain values below.
 
 ```toml
 Network = "arbitrum-one-mainnet"
 OrchestratorAddress = "0xYOUR_ORCHESTRATOR"  # public address only
+KeystoreFile = "/path/to/redemption-wallet.json"
 KeystorePasswordFile = "/path/to/password"
 RPCURLFile = "/path/to/rpc-url"              # the RPC URL from step 1, no trailing newline
 TicketFaceValue = "2400000000000000"         # 0.0024 ETH
 ```
 
-Without `OrchestratorAddress`, the node treats its own wallet as the orchestrator. Runners, pricing,
-and the public URL depend on the demand you serve. See the
-[orchestrator guide](https://github.com/livepeer/node/blob/main/docs/orchestrator.md). The node
-starts once your orchestrator is active, at the start of the round after step 5:
+Set `OrchestratorAddress` explicitly for both local and remote redemption. For local redemption,
+use a keystore for a gas wallet that is separate from the registered wallet. The registered
+address must be active before Node accepts ticket payments. Follow the
+[orchestrator guide](https://github.com/livepeer/node/blob/main/docs/orchestrator.md) to configure
+runners, pricing, and the public URL for your demand partner.
 
 ```bash
 livepeer orchestrator --config /etc/livepeer/orchestrator.toml
 ```
 
 <Tip>
-  To keep even the throwaway key off the work machine, run a
+  To keep the redemption wallet off the working machine, run a
   [standalone redeemer](https://github.com/livepeer/node/blob/main/docs/redeemer.md) elsewhere and
-  point the node at it with `RedeemerURL`. The redeemer refuses to start with an orchestrator wallet.
+  point the node at it with `RedeemerURL`. Keep `OrchestratorAddress` and move the gas wallet
+  settings to the standalone redeemer.
 </Tip>
 
 <Warning>
   **Treat this machine as compromisable.** Assume it can be breached, and keep nothing on it worth
   stealing:
 
-  1. **No orchestrator wallet on the machine.** Only the throwaway key, holding a little gas.
+  1. **Keep the registered orchestrator wallet offline.** For local redemption, keep only the
+     dedicated redemption wallet on the working machine.
   2. **No sensitive data on the machine.** No other wallets, seed phrases, SSH keys to other systems,
      cloud credentials, or logged-in browsers.
   3. **Open no port you do not need.** Remove port forwards on your router, or block inbound
@@ -189,14 +197,13 @@ The Livepeer Node does not call reward itself. Delegate it to a separate wallet 
     which calls reward for every orchestrator that authorizes its address. Nothing to run.
   </Tab>
   <Tab title="Run your own">
-    Run the Livepeer Node's `livepeer reward-caller` with a wallet of its own. Create it as in step 6,
-    adding `--keystore-file /path/to/reward-caller.json`, and send it a little ETH for gas. The
+    Run the Livepeer Node's `livepeer reward-caller` with a wallet of its own. Follow the step 6
+    instructions with separate keystore and password paths, then send it a little ETH for gas. The
     service refuses a wallet that holds stake or is an orchestrator.
 
-    Copy the
-    [example config](https://github.com/livepeer/node/blob/main/configs/reward-caller/config.example.toml),
-    set `Orchestrators` to your orchestrator address and fill in the keystore, password and RPC
-    files. Authorize the wallet below, then start it:
+    Copy `configs/reward-caller/config.example.toml` from the same source archive to
+    `/etc/livepeer/reward-caller.toml`. Set `Orchestrators` to your orchestrator address and fill
+    in the keystore, password, and RPC paths. Authorize the wallet below, then start it.
 
     ```bash
     livepeer reward-caller --config /etc/livepeer/reward-caller.toml
