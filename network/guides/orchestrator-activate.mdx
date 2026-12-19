@@ -4,7 +4,7 @@ description: "Fund your wallet, stake LPT, enter the active set, and set up rewa
 ---
 
 A configured node isn't earning yet. This guide connects it to the Livepeer protocol on Arbitrum One:
-fund the wallet, stake LPT, activate on-chain, and set up reward calling. Sign every orchestrator
+fund the wallet, stake LPT, activate onchain, and set up reward calling. Sign every orchestrator
 transaction from a hardware wallet or Safe, or from a dedicated offline device if you still use an
 older keystore. The key never goes on a work machine.
 
@@ -56,7 +56,7 @@ offline backup.
 ## 3. Fund the wallet with ETH on Arbitrum
 
 Activation and the other transactions you sign cost gas. Keep about **0.01 ETH** on the orchestrator
-wallet. Ticket redemption and reward calls are paid by separate wallets (steps 6 and 7). Get arbETH
+wallet. Separate wallets cover gas for ticket redemption and reward calls (steps 6 and 7). Get arbETH
 by withdrawing from an exchange that supports Arbitrum, or bridging from L1 at
 [bridge.arbitrum.io](https://bridge.arbitrum.io). Verify the balance on [Arbiscan](https://arbiscan.io).
 
@@ -74,7 +74,7 @@ cold wallet first has to
 [authorize your orchestrator](https://forum.livepeer.org/t/upcoming-breaking-protocol-change-third-party-bonding-will-require-authorization/3401/3)
 once.
 
-## 5. Activate on-chain
+## 5. Activate onchain
 
 Register from your orchestrator wallet by calling `transcoder` on the `BondingManager` with your
 commission:
@@ -106,10 +106,10 @@ Safe, make the same call in the [Transaction Builder](https://app.safe.global) o
 `cast calldata "transcoder(uint256,uint256)" 100000 50000` as custom hex data instead.
 
 <Note>
-  **Leave the service URI empty.** The on-chain registry is not in use, and a URI only advertises
+  **Leave the service URI empty.** The onchain registry is not in use, and a URI only advertises
   your node as a target. If you set one before, clear it with `setServiceURI("")` on the
   `ServiceRegistry` and `AIServiceRegistry`
-  [contracts](/network/reference/contracts#deployed-addresses-arbitrum-one). Old URIs stay on-chain
+  [contracts](/network/reference/contracts#deployed-addresses-arbitrum-one). Old URIs stay onchain
   for good, so keep any machine behind one secure.
 </Note>
 
@@ -130,24 +130,28 @@ its own:
 ```bash
 umask 077
 openssl rand -hex 32 | tr -d '\n' > /path/to/password
-livepeer chain account create --keystore-password-file /path/to/password
+livepeer chain account create \
+  --keystore-file /path/to/redemption-wallet.json \
+  --keystore-password-file /path/to/password
 ```
 
 Send the printed address a little ETH for gas. It pays for ticket redemptions, and the fees land on
-your orchestrator address. Add the on-chain settings to your orchestrator config:
+your orchestrator address. Add the onchain settings to your orchestrator config.
 
 ```toml
 Network = "arbitrum-one-mainnet"
 OrchestratorAddress = "0xYOUR_ORCHESTRATOR"  # public address only
+KeystoreFile = "/path/to/redemption-wallet.json"
 KeystorePasswordFile = "/path/to/password"
 RPCURLFile = "/path/to/rpc-url"              # the RPC URL from step 1, no trailing newline
 TicketFaceValue = "2400000000000000"         # 0.0024 ETH
 ```
 
-Without `OrchestratorAddress`, the node treats its own wallet as the orchestrator. Runners, pricing,
-and the public URL depend on the demand you serve. See the
-[orchestrator guide](https://github.com/livepeer/node/blob/main/docs/orchestrator.md). The node
-starts once your orchestrator is active, at the start of the round after step 5:
+Set `OrchestratorAddress` explicitly for both local and remote redemption. For local redemption,
+use a keystore for a gas wallet that is separate from the registered wallet. The registered
+address must be active before Node accepts ticket payments. Follow the
+[orchestrator guide](https://github.com/livepeer/node/blob/main/docs/orchestrator.md) to configure
+runners, pricing, and the public URL for your demand partner.
 
 ```bash
 livepeer orchestrator --config /etc/livepeer/orchestrator.toml
@@ -156,8 +160,17 @@ livepeer orchestrator --config /etc/livepeer/orchestrator.toml
 <Tip>
   To keep even the throwaway key off the work machine, run a
   [standalone redeemer](https://github.com/livepeer/node/blob/main/docs/redeemer.md) elsewhere and
-  point the node at it with `RedeemerURL`. The redeemer refuses to start with an orchestrator wallet.
+  point the node at it with `RedeemerURL`. Keep `OrchestratorAddress` and move the gas wallet
+  settings to the standalone redeemer.
 </Tip>
+
+Upgrading an existing node? Set `OrchestratorAddress` to your current registered address. If
+you used that wallet for local redemption, create and fund a dedicated gas wallet as above, then set
+`KeystoreFile` and `KeystorePasswordFile` to its paths. Update `Account` to the gas wallet address
+if configured, and keep your existing payment database. Move the registered key off the work machine
+and keep its backup offline. After restart, check `/readyz` and verify
+that the first newly signed redemption uses the gas wallet as sender and credits the registered
+address. Previously signed transactions retain their sender.
 
 <Warning>
   **Treat this machine as compromisable.** Assume it can be breached, and keep nothing on it worth
@@ -189,8 +202,8 @@ The Livepeer Node does not call reward itself. Delegate it to a separate wallet 
     which calls reward for every orchestrator that authorizes its address. Nothing to run.
   </Tab>
   <Tab title="Run your own">
-    Run the Livepeer Node's `livepeer reward-caller` with a wallet of its own. Create it as in step 6,
-    adding `--keystore-file /path/to/reward-caller.json`, and send it a little ETH for gas. The
+    Run the Livepeer Node's `livepeer reward-caller` with a wallet of its own. Follow the step 6
+    instructions with separate keystore and password paths, then send it a little ETH for gas. The
     service refuses a wallet that holds stake or is an orchestrator.
 
     Copy the
