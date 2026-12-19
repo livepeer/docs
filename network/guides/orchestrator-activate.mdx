@@ -137,7 +137,8 @@ livepeer chain account create \
 ```
 
 Send the printed address a little ETH for gas. It pays for ticket redemptions, and the fees land on
-your orchestrator address. Add the onchain settings to your orchestrator config.
+your orchestrator address. Copy `configs/orchestrator/config.example.toml` from the release's
+source archive to `/etc/livepeer/orchestrator.toml` and set the onchain values below.
 
 ```toml
 Network = "arbitrum-one-mainnet"
@@ -207,10 +208,9 @@ The Livepeer Node does not call reward itself. Delegate it to a separate wallet 
     instructions with separate keystore and password paths, then send it a little ETH for gas. The
     service refuses a wallet that holds stake or is an orchestrator.
 
-    Copy the
-    [example config](https://github.com/livepeer/node/blob/main/configs/reward-caller/config.example.toml),
-    set `Orchestrators` to your orchestrator address and fill in the keystore, password and RPC
-    files. Authorize the wallet below, then start it:
+    Copy `configs/reward-caller/config.example.toml` from the same source archive to
+    `/etc/livepeer/reward-caller.toml`. Set `Orchestrators` to your orchestrator address and fill
+    in the keystore, password, and RPC paths. Authorize the wallet below, then start it.
 
     ```bash
     livepeer reward-caller --config /etc/livepeer/reward-caller.toml
