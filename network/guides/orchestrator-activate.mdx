@@ -4,7 +4,7 @@ description: "Fund your wallet, stake LPT, enter the active set, and set up rewa
 ---
 
 A configured node isn't earning yet. This guide connects it to the Livepeer protocol on Arbitrum One:
-fund the wallet, stake LPT, activate onchain, and set up reward calling. Sign every orchestrator
+fund the wallet, stake LPT, activate on-chain, and set up reward calling. Sign every orchestrator
 transaction from a hardware wallet or Safe, or from a dedicated offline device if you still use an
 older keystore. The key never goes on a work machine.
 
@@ -74,7 +74,7 @@ cold wallet first has to
 [authorize your orchestrator](https://forum.livepeer.org/t/upcoming-breaking-protocol-change-third-party-bonding-will-require-authorization/3401/3)
 once.
 
-## 5. Activate onchain
+## 5. Activate on-chain
 
 Register from your orchestrator wallet by calling `transcoder` on the `BondingManager` with your
 commission:
@@ -106,10 +106,10 @@ Safe, make the same call in the [Transaction Builder](https://app.safe.global) o
 `cast calldata "transcoder(uint256,uint256)" 100000 50000` as custom hex data instead.
 
 <Note>
-  **Leave the service URI empty.** The onchain registry is not in use, and a URI only advertises
+  **Leave the service URI empty.** The on-chain registry is not in use, and a URI only advertises
   your node as a target. If you set one before, clear it with `setServiceURI("")` on the
   `ServiceRegistry` and `AIServiceRegistry`
-  [contracts](/network/reference/contracts#deployed-addresses-arbitrum-one). Old URIs stay onchain
+  [contracts](/network/reference/contracts#deployed-addresses-arbitrum-one). Old URIs stay on-chain
   for good, so keep any machine behind one secure.
 </Note>
 
@@ -121,12 +121,12 @@ Safe, make the same call in the [Transaction Builder](https://app.safe.global) o
 See [Economics](/network/explanation/economics) for how these two settings affect both your earnings and your
 appeal to delegators.
 
-## 6. Run the node on a throwaway wallet
+## 6. Set up a dedicated redemption wallet
 
 The machine doing the work is your exposed surface. **Never run it with the orchestrator key.**
 Choose the [latest Livepeer Node release](https://github.com/livepeer/node/releases/latest)
 and set `version` to its tag in the [install commands](https://github.com/livepeer/node#install).
-Create a gas wallet for the node.
+Create a dedicated wallet for redemption.
 
 ```bash
 umask 077
@@ -138,7 +138,7 @@ livepeer chain account create \
 
 Send the printed address a little ETH for gas. It pays for ticket redemptions, and the fees land on
 your orchestrator address. Copy `configs/orchestrator/config.example.toml` from the release's
-source archive to `/etc/livepeer/orchestrator.toml` and set the onchain values below.
+source archive to `/etc/livepeer/orchestrator.toml` and set the on-chain values below.
 
 ```toml
 Network = "arbitrum-one-mainnet"
@@ -160,25 +160,18 @@ livepeer orchestrator --config /etc/livepeer/orchestrator.toml
 ```
 
 <Tip>
-  To keep even the throwaway key off the work machine, run a
+  To keep the redemption wallet off the working machine, run a
   [standalone redeemer](https://github.com/livepeer/node/blob/main/docs/redeemer.md) elsewhere and
   point the node at it with `RedeemerURL`. Keep `OrchestratorAddress` and move the gas wallet
   settings to the standalone redeemer.
 </Tip>
 
-Upgrading an existing node? Set `OrchestratorAddress` to your current registered address. If
-you used that wallet for local redemption, create and fund a dedicated gas wallet as above, then set
-`KeystoreFile` and `KeystorePasswordFile` to its paths. Update `Account` to the gas wallet address
-if configured, and keep your existing payment database. Move the registered key off the work machine
-and keep its backup offline. After restart, check `/readyz` and verify
-that the first newly signed redemption uses the gas wallet as sender and credits the registered
-address. Previously signed transactions retain their sender.
-
 <Warning>
   **Treat this machine as compromisable.** Assume it can be breached, and keep nothing on it worth
   stealing:
 
-  1. **No orchestrator wallet on the machine.** Only the throwaway key, holding a little gas.
+  1. **Keep the registered orchestrator wallet offline.** For local redemption, keep only the
+     dedicated redemption wallet on the working machine.
   2. **No sensitive data on the machine.** No other wallets, seed phrases, SSH keys to other systems,
      cloud credentials, or logged-in browsers.
   3. **Open no port you do not need.** Remove port forwards on your router, or block inbound
